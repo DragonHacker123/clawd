@@ -20,6 +20,9 @@ let hiddenByUser = false;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
+} else {
+  // Started again (by hand, login or the keep-alive task): any earlier Quit is over.
+  try { fs.unlinkSync(path.join(__dirname, '.quit-by-user')); } catch {}
 }
 
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -247,7 +250,7 @@ function buildMenu() {
     { label: 'Open outfits folder', click: () => shell.openPath(path.join(app.getPath('userData'), 'outfits')) },
     { label: 'Show chat extension file', click: () => shell.showItemInFolder(path.join(__dirname, 'dist', 'clawd.mcpb')) },
     { type: 'separator' },
-    { label: 'Quit', click: () => app.quit() },
+    { label: 'Quit', click: () => { try { fs.writeFileSync(path.join(__dirname, '.quit-by-user'), String(Date.now())); } catch {} app.quit(); } },
   ]);
 }
 

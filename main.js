@@ -58,6 +58,18 @@ function log(message) {
 console.error = (...args) => log(args.map((a) => (a instanceof Error ? a.stack : String(a))).join(' '));
 // A bug must never pop up an error dialog over your work; log it and carry on.
 process.on('uncaughtException', (err) => log(`uncaught: ${err.stack || err}`));
+// Record how he ends, so "he's gone" can be traced afterwards: a clean quit,
+// a signal, a logoff/shutdown, or a helper process (e.g. the GPU) dying.
+const startedAt = Date.now();
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGBREAK', 'SIGHUP']) {
+  try {
+    process.on(sig, () => {
+      log(`got ${sig} after ${Math.round((Date.now() - startedAt) / 1000)} s; quitting`);
+      process.exit(0);
+    });
+  } catch {}
+}
+process.on('exit', (code) => log(`process exit (code ${code}) after ${Math.round((Date.now() - startedAt) / 1000)} s`));
 process.on('unhandledRejection', (err) => log(`unhandled rejection: ${err && err.stack ? err.stack : err}`));
 
 // ---------- the world they live in ----------
@@ -478,6 +490,9 @@ app.whenReady().then(() => {
   });
 });
 
+app.on('child-process-gone', (_e, d) => log(`helper process gone: ${d.type} ${d.reason} (exit ${d.exitCode})`));
+app.on('session-end', () => log('Windows is logging off or shutting down'));
+app.on('will-quit', () => log('will-quit'));
 app.on('before-quit', () => {
   if (foreground) foreground.stop();
   if (flock) flock.dispose();
